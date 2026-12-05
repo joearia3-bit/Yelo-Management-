@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14213d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Yelo! Management</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Yelo! Management</h1>
+    <span id="net-status" class="pill">Checking…</span>
+  </header>
+
+  <main>
+    <section class="page" id="page-home">
+      <h2>Today</h2>
+      <div class="cards">
+        <div class="card wide">
+          <span>Today's sales</span>
+          <strong id="home-sales">K0.00</strong>
+          <small id="home-sales-note" class="note">Loading…</small>
+        </div>
+        <div class="card"><span>Expenses</span><strong>—</strong><small class="note">Coming in Phase 5</small></div>
+        <div class="card"><span>Operating profit</span><strong>—</strong><small class="note">Coming in Phase 5</small></div>
+        <div class="card"><span>Customer credit owed</span><strong>—</strong><small class="note">Coming in Phase 4</small></div>
+        <div class="card"><span>Supplier balances</span><strong>—</strong><small class="note">Coming in Phase 6</small></div>
+        <div class="card"><span>Stock alerts</span><strong>—</strong><small class="note">Coming in Phase 3</small></div>
+      </div>
+      <p><button class="btn" data-target="sales">Record sales</button></p>
+    </section>
+
+    <section class="page" id="page-sales">
+      <h2>Daily Sales</h2>
+
+      <div class="panel">
+        <h3>Close-of-business sales</h3>
+        <form id="sales-form" class="form">
+          <label>Business date
+            <input id="s-date" type="date" required>
+          </label>
+          <label>Total sales (K)
+            <input id="s-total" type="text" inputmode="decimal" placeholder="0.00">
+          </label>
+          <label>Cash (K)
+            <input id="s-cash" type="text" inputmode="decimal" placeholder="0.00">
+          </label>
+          <label>Mobile banking (K)
+            <input id="s-mobile" type="text" inputmode="decimal" placeholder="0.00">
+          </label>
+          <label>Customer credit (K)
+            <input id="s-credit" type="text" inputmode="decimal" placeholder="0.00">
+          </label>
+          <label>Note (optional)
+            <input id="s-note" type="text">
+          </label>
+          <p id="s-check" class="check"></p>
+          <p id="s-status" class="note"></p>
+          <button id="s-save" class="btn" type="submit">Save sale</button>
+          <p id="s-msg" class="check"></p>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h3>Sales summary</h3>
+        <div class="tabs">
+          <button class="tab current" data-period="day">Day</button>
+          <button class="tab" data-period="week">Week</button>
+          <button class="tab" data-period="month">Month</button>
+          <button class="tab" data-period="year">Year</button>
+        </div>
+        <div id="summary-list"></div>
