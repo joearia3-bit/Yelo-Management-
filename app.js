@@ -1,19 +1,25 @@
 import { saveRecord, getRecord, countPending } from './db.js';
 import { initSales, refreshDashboard } from './sales.js';
+import { initStock, refreshStock, refreshStockAlerts } from './stock.js';
+import { initFeedback, refreshFeedback } from './feedback.js';
 
 const $ = (sel) => document.querySelector(sel);
-const PAGES = ['home', 'sales', 'stock', 'credit', 'more'];
+const PAGES = ['home', 'sales', 'stock', 'credit', 'more', 'feedback'];
 
 // ---------- Page navigation ----------
 function showPage(name) {
   const page = PAGES.includes(name) ? name : 'home';
   document.querySelectorAll('.page').forEach((p) =>
     p.classList.toggle('active', p.id === `page-${page}`));
+  // The feedback page sits under the More tab, so keep More highlighted.
+  const navPage = page === 'feedback' ? 'more' : page;
   document.querySelectorAll('[data-target]').forEach((b) =>
-    b.classList.toggle('current', b.dataset.target === page));
+    b.classList.toggle('current', b.dataset.target === navPage));
   history.replaceState(null, '', `#${page}`);
   window.scrollTo(0, 0);
-  if (page === 'home') refreshDashboard();
+  if (page === 'home') { refreshDashboard(); refreshStockAlerts(); }
+  if (page === 'stock') refreshStock();
+  if (page === 'feedback') refreshFeedback();
 }
 document.querySelectorAll('[data-target]').forEach((b) =>
   b.addEventListener('click', () => showPage(b.dataset.target)));
@@ -99,3 +105,5 @@ $('#test-save').addEventListener('click', async () => {
 
 refreshPending();
 initSales();
+initStock();
+initFeedback();

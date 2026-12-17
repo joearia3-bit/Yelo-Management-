@@ -6,12 +6,12 @@
 // - Each record has a permanent id, so a future sync can detect duplicates.
 
 const DB_NAME = 'yelo-management';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORES = [
   'products', 'sales', 'expenses', 'purchases', 'stock_movements', 'waste',
   'customers', 'credit_entries', 'repayments',
   'suppliers', 'supplier_payments', 'targets', 'settings',
-  'sync_queue', 'audit_log',
+  'sync_queue', 'audit_log', 'feedback',
 ];
 
 let dbPromise = null;

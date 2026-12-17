@@ -31,7 +31,7 @@
         <div class="card"><span>Operating profit</span><strong>—</strong><small class="note">Coming in Phase 5</small></div>
         <div class="card"><span>Customer credit owed</span><strong>—</strong><small class="note">Coming in Phase 4</small></div>
         <div class="card"><span>Supplier balances</span><strong>—</strong><small class="note">Coming in Phase 6</small></div>
-        <div class="card"><span>Stock alerts</span><strong>—</strong><small class="note">Coming in Phase 3</small></div>
+        <div class="card"><span>Stock alerts</span><strong id="home-stock-alerts">—</strong><small id="home-stock-note" class="note">Loading…</small></div>
       </div>
       <p><button class="btn" data-target="sales">Record sales</button></p>
     </section>
@@ -81,7 +81,73 @@
 
     <section class="page" id="page-stock">
       <h2>Stock</h2>
-      <div class="panel"><p class="note">Stock and stocktaking are coming in Phase 3.</p></div>
+
+      <div class="panel">
+        <h3>Change stock</h3>
+        <form id="move-form" class="form">
+          <label>Product
+            <select id="m-product"></select>
+          </label>
+          <label>What happened
+            <select id="m-action">
+              <option value="add">Add stock (came in)</option>
+              <option value="reduce">Reduce stock (went out)</option>
+              <option value="count">Set exact count</option>
+            </select>
+          </label>
+          <label>Quantity
+            <input id="m-qty" type="text" inputmode="numeric" placeholder="How many">
+          </label>
+          <label id="m-reason-wrap" hidden>Reason
+            <select id="m-reason">
+              <option value="sold">Sold</option>
+              <option value="wasted">Wasted / damaged</option>
+              <option value="given">Given away</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label>Note (optional)
+            <input id="m-note" type="text">
+          </label>
+          <p id="m-status" class="note"></p>
+          <button class="btn" type="submit">Save change</button>
+          <p id="m-msg" class="check"></p>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h3>Products on hand</h3>
+        <div id="stock-list"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Recent changes</h3>
+        <div id="move-list"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Add products</h3>
+        <div id="starter-box"></div>
+        <form id="product-form" class="form" style="margin-top:14px">
+          <label>Name
+            <input id="p-name" type="text" required>
+          </label>
+          <label>Category (optional)
+            <input id="p-cat" type="text">
+          </label>
+          <label>Selling price (K, optional)
+            <input id="p-price" type="text" inputmode="decimal" placeholder="Leave blank for now">
+          </label>
+          <label>Cost price (K, optional)
+            <input id="p-cost" type="text" inputmode="decimal" placeholder="Leave blank for now">
+          </label>
+          <label>Low-stock warning at (optional)
+            <input id="p-low" type="text" inputmode="numeric" placeholder="e.g. 5">
+          </label>
+          <button class="btn" type="submit">Add product</button>
+          <p id="p-msg" class="check"></p>
+        </form>
+      </div>
     </section>
 
     <section class="page" id="page-credit">
@@ -115,6 +181,44 @@
         <button id="test-save" class="btn">Run storage check</button>
         <p id="test-msg" class="note"></p>
       </div>
+      <div class="panel">
+        <h3>Suggestions and feedback</h3>
+        <p class="note">Suggest a feature, report a problem, or tell us what you like.</p>
+        <button class="btn" data-target="feedback">Open feedback page</button>
+      </div>
+    </section>
+    <section class="page" id="page-feedback">
+      <button class="btn" data-target="more" style="margin-top:0">← Back to More</button>
+      <h2>Suggestions and feedback</h2>
+
+      <div class="panel">
+        <h3>Send an idea or a problem</h3>
+        <p class="note">Tell us what to add, what is not working, or what you like. Your message is saved on this phone. Then tap Send to developer to share it.</p>
+        <form id="fb-form" class="form" style="margin-top:12px">
+          <label>What is this about?
+            <select id="fb-type">
+              <option value="suggestion">A new feature or change I'd like</option>
+              <option value="problem">Something is not working</option>
+              <option value="like">Something I like</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label>Your message
+            <textarea id="fb-message" maxlength="1000" rows="5" placeholder="Write it in your own words"
+              style="min-height:120px;padding:12px;font-size:17px;font-family:inherit;border:1px solid #c9ccd6;border-radius:10px;background:#fff;color:var(--ink)"></textarea>
+          </label>
+          <label>Your name (optional)
+            <input id="fb-name" type="text">
+          </label>
+          <button class="btn" type="submit">Save feedback</button>
+          <p id="fb-msg" class="check"></p>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h3>Your feedback on this phone</h3>
+        <div id="fb-list"></div>
+      </div>
     </section>
   </main>
 
@@ -127,4 +231,3 @@
   </nav>
 </body>
 </html>
- 
