@@ -8,6 +8,7 @@
   <title>Yelo! Management</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
 </head>
@@ -75,3 +76,55 @@
           <button class="tab" data-period="year">Year</button>
         </div>
         <div id="summary-list"></div>
+      </div>
+    </section>
+
+    <section class="page" id="page-stock">
+      <h2>Stock</h2>
+      <div class="panel"><p class="note">Stock and stocktaking are coming in Phase 3.</p></div>
+    </section>
+
+    <section class="page" id="page-credit">
+      <h2>Customer Credit</h2>
+      <div class="panel"><p class="note">Customer credit is coming in Phase 4.</p></div>
+    </section>
+
+    <section class="page" id="page-more">
+      <h2>More</h2>
+
+      <div class="panel">
+        <h3>Install on this phone</h3>
+        <button id="install-btn" class="btn" hidden>Install Yelo! app</button>
+        <p id="install-msg" class="note"></p>
+      </div>
+
+      <div class="panel">
+        <h3>Offline mode</h3>
+        <p id="sw-msg" class="note">Setting up offline mode…</p>
+        <p id="persist-msg" class="note">Checking storage protection…</p>
+      </div>
+
+      <div class="panel">
+        <h3>Changes waiting to sync</h3>
+        <p id="pending-msg" class="note">Checking…</p>
+      </div>
+
+      <div class="panel">
+        <h3>Storage check</h3>
+        <p class="note">Saves a test entry on this phone and reads it back.</p>
+        <button id="test-save" class="btn">Run storage check</button>
+        <p id="test-msg" class="note"></p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottomnav">
+    <button data-target="home" class="current">Today</button>
+    <button data-target="sales">Sales</button>
+    <button data-target="stock">Stock</button>
+    <button data-target="credit">Credit</button>
+    <button data-target="more">More</button>
+  </nav>
+</body>
+</html>
+ 
