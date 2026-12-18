@@ -45,13 +45,13 @@
           <strong id="home-sales">K0.00</strong>
           <small id="home-sales-note" class="note">Loading…</small>
         </div>
-        <div class="card"><span>Expenses</span><strong>—</strong><small class="note">Coming in Phase 5</small></div>
-        <div class="card"><span>Operating profit</span><strong>—</strong><small class="note">Coming in Phase 5</small></div>
+        <div class="card"><span>Expenses today</span><strong id="home-expenses">K0.00</strong><small id="home-expenses-note" class="note">Loading…</small></div>
+        <div class="card"><span>Operating profit</span><strong>—</strong><small class="note">See Records for the period</small></div>
         <div class="card"><span>Customer credit owed</span><strong>—</strong><small class="note">Coming in Phase 4</small></div>
         <div class="card"><span>Supplier balances</span><strong>—</strong><small class="note">Coming in Phase 6</small></div>
         <div class="card"><span>Stock alerts</span><strong id="home-stock-alerts">—</strong><small id="home-stock-note" class="note">Loading…</small></div>
       </div>
-      <p><button class="btn" data-target="sales">Record sales</button></p>
+      <p><button class="btn" data-target="sales">Record sales</button> <button class="btn" data-target="expenses">Record expenses</button></p>
     </section>
 
     <section class="page" id="page-sales">
@@ -295,15 +295,51 @@
       </div>
 
       <div class="panel">
+        <h3>Expenses by category</h3>
+        <div id="rc-expenses"></div>
+      </div>
+
+      <div class="panel">
         <h3>Export for banks</h3>
         <p class="note">Spreadsheet opens in Excel or Google Sheets. The printed record can be saved as a PDF.</p>
         <button id="rc-csv" class="btn" style="margin-top:12px">Save as spreadsheet</button>
         <button id="rc-print" class="btn" style="margin-top:10px;background:#fff;color:#14213d;border:1px solid #c9ccd6">Print or save as PDF</button>
+        <button id="rc-csv-exp" class="btn" style="margin-top:10px;background:#fff;color:#14213d;border:1px solid #c9ccd6">Save expenses as spreadsheet</button>
         <p id="rc-export-msg" class="check"></p>
-        <p class="note" style="margin-top:12px">Expenses and profit are not recorded in this app yet. Banks usually ask for them, so they will be added next.</p>
+        <p class="note" style="margin-top:12px">Profit uses your sales, your expenses, and the stock you mark as Sold. Keep these records up to date for an accurate figure.</p>
       </div>
 
       <div id="report-print"></div>
+    </section>
+    <section class="page" id="page-expenses">
+      <button class="btn" data-target="home" style="margin-top:0">← Back to Today</button>
+      <h2>Expenses</h2>
+
+      <div class="panel">
+        <h3>Record an expense</h3>
+        <form id="ex-form" class="form">
+          <label>Date
+            <input id="ex-date" type="date" required>
+          </label>
+          <label>Category
+            <select id="ex-category"></select>
+          </label>
+          <label>Amount (K)
+            <input id="ex-amount" type="text" inputmode="decimal" placeholder="0.00">
+          </label>
+          <label>Description (optional)
+            <input id="ex-note" type="text" placeholder="e.g. Fuel for delivery">
+          </label>
+          <button class="btn" type="submit">Save expense</button>
+          <p id="ex-msg" class="check"></p>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h3>Recent expenses</h3>
+        <p id="ex-today-total" class="note"></p>
+        <div id="ex-list"></div>
+      </div>
     </section>
   </main>
 

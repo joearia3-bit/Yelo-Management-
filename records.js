@@ -1,10 +1,11 @@
 import { saveRecord, getRecord, getAll } from './db.js';
 import { formatKina, todayISO } from './calc.js';
+import { CATEGORY_LABEL } from './expenses.js';
 
 const $ = (sel) => document.querySelector(sel);
 
 let period = { from: '', to: '' };
-let rows = [];            // sales in the chosen period, oldest first
+let view = null;   // everything the page shows, rebuilt on each refresh
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -40,6 +41,9 @@ const RANGES = {
   },
 };
 
+const inPeriod = (date) =>
+  (!period.from || date >= period.from) && (!period.to || date <= period.to);
+
 function totals(list) {
   const t = { total: 0, cash: 0, mobile: 0, credit: 0 };
   for (const s of list) {
@@ -59,35 +63,75 @@ function periodText() {
   return 'All recorded dates';
 }
 
-// Stock on hand valued at cost, as at today (not as at the period end).
-async function stockValueAtCost() {
-  const [products, moves] = await Promise.all([getAll('products'), getAll('stock_movements')]);
+// Reads every record the report needs and works out the figures once.
+async function loadAll() {
+  const [sales, expenses, moves, products] = await Promise.all([
+    getAll('sales'), getAll('expenses'), getAll('stock_movements'), getAll('products'),
+  ]);
+
+  const costOf = new Map(products.map((p) => [p.id, p.cost]));
   const onHand = new Map(products.map((p) => [p.id, 0]));
   for (const m of moves) {
     if (onHand.has(m.productId)) onHand.set(m.productId, onHand.get(m.productId) + m.quantity);
   }
-  let value = 0;
-  let unpriced = 0;
+
+  // Stock on hand at cost, as at today.
+  let stockValue = 0;
+  let unpricedItems = 0;
   for (const p of products) {
     const qty = onHand.get(p.id) ?? 0;
     if (p.cost == null) {
-      if (qty > 0) unpriced++;
+      if (qty > 0) unpricedItems++;
       continue;
     }
-    if (qty > 0) value += qty * p.cost;
+    if (qty > 0) stockValue += qty * p.cost;
   }
-  return { value, unpriced };
+
+  // Figures for the chosen period.
+  const rows = sales.filter((s) => inPeriod(s.date)).sort((a, b) => a.date.localeCompare(b.date));
+  const exp = expenses.filter((e) => inPeriod(e.date)).sort((a, b) => a.date.localeCompare(b.date));
+
+  const byCat = new Map();
+  for (const e of exp) byCat.set(e.category, (byCat.get(e.category) || 0) + e.amountToea);
+  const expenseTotal = exp.reduce((n, e) => n + e.amountToea, 0);
+
+  // Cost of stock sold: stock marked as Sold on the Stock page, at each product's cost price.
+  let costOfSold = 0;
+  let unpricedSold = 0;
+  for (const m of moves) {
+    if (m.type !== 'reduce' || m.reason !== 'sold' || !inPeriod(m.date)) continue;
+    const cost = costOf.get(m.productId);
+    if (cost == null) {
+      unpricedSold += Math.abs(m.quantity);
+      continue;
+    }
+    costOfSold += Math.abs(m.quantity) * cost;
+  }
+
+  view = {
+    rows,
+    expenses: exp,
+    byCat,
+    expenseTotal,
+    costOfSold,
+    unpricedSold,
+    stock: { value: stockValue, unpricedItems },
+  };
 }
 
 // ---------- Screen ----------
-function renderSummary(stock) {
+function renderSummary() {
+  const { rows, expenseTotal, costOfSold, unpricedSold, stock } = view;
   const t = totals(rows);
   const days = rows.length;
   const avg = days ? Math.round(t.total / days) : 0;
   const best = rows.reduce((b, s) => (!b || s.totalToea > b.totalToea ? s : b), null);
-  const stockNote = stock.unpriced
-    ? `${stock.unpriced} product(s) have no cost price yet`
-    : 'As at today';
+  const gross = t.total - costOfSold;
+  const operating = gross - expenseTotal;
+  const warn = unpricedSold || stock.unpricedItems
+    ? '<p class="check warn">Some items have no cost price, so profit may be overstated. Add cost prices on the Stock page.</p>'
+    : '';
+
   $('#rc-summary').innerHTML = `
     <div class="row"><div><strong>Total sales</strong><span>${days} day(s) recorded</span></div><strong>${formatKina(t.total)}</strong></div>
     <div class="row"><div><strong>Cash</strong></div><strong>${formatKina(t.cash)}</strong></div>
@@ -95,16 +139,33 @@ function renderSummary(stock) {
     <div class="row"><div><strong>Customer credit</strong><span>Sold on credit, not yet paid</span></div><strong>${formatKina(t.credit)}</strong></div>
     <div class="row"><div><strong>Average per day</strong></div><strong>${formatKina(avg)}</strong></div>
     <div class="row"><div><strong>Best day</strong></div><strong>${best ? `${esc(best.date)} · ${formatKina(best.totalToea)}` : '—'}</strong></div>
-    <div class="row"><div><strong>Stock on hand at cost</strong><span>${esc(stockNote)}</span></div><strong>${formatKina(stock.value)}</strong></div>`;
+    <h3 style="margin-top:14px">Profit</h3>
+    <div class="row"><div><strong>Cost of stock sold</strong><span>Stock marked as Sold</span></div><strong>${formatKina(costOfSold)}</strong></div>
+    <div class="row"><div><strong>Gross profit</strong><span>Sales less cost of stock sold</span></div><strong>${formatKina(gross)}</strong></div>
+    <div class="row"><div><strong>Expenses</strong><span>${view.expenses.length} entr${view.expenses.length === 1 ? 'y' : 'ies'}</span></div><strong>${formatKina(expenseTotal)}</strong></div>
+    <div class="row"><div><strong>Operating profit</strong><span>Gross profit less expenses</span></div><strong>${formatKina(operating)}</strong></div>
+    <div class="row"><div><strong>Stock on hand at cost</strong><span>As at today</span></div><strong>${formatKina(stock.value)}</strong></div>
+    ${warn}`;
+}
+
+function renderExpenseCats() {
+  const box = $('#rc-expenses');
+  const entries = [...view.byCat.entries()].sort((a, b) => b[1] - a[1]);
+  if (!entries.length) {
+    box.innerHTML = '<p class="note">No expenses recorded in this period.</p>';
+    return;
+  }
+  box.innerHTML = entries.map(([cat, amt]) => `
+    <div class="row"><div><strong>${esc(CATEGORY_LABEL[cat] || 'Other')}</strong></div><strong>${formatKina(amt)}</strong></div>`).join('');
 }
 
 function renderRegister() {
   const box = $('#rc-register');
-  if (!rows.length) {
+  if (!view.rows.length) {
     box.innerHTML = '<p class="note">No sales recorded in this period.</p>';
     return;
   }
-  box.innerHTML = rows.map((s) => `
+  box.innerHTML = view.rows.map((s) => `
     <div class="row">
       <div>
         <strong>${esc(s.date)}</strong>
@@ -121,17 +182,13 @@ function setRangeButtons(active) {
 
 async function renderAll() {
   const msg = $('#rc-msg');
-  if (period.from && period.to && period.from > period.to) {
-    rows = [];
-    setCheck(msg, 'The start date is after the end date. Please fix the dates.', false);
-  } else {
-    setCheck(msg, `Showing ${periodText()}.`, true);
-    const all = await getAll('sales');
-    rows = all
-      .filter((s) => (!period.from || s.date >= period.from) && (!period.to || s.date <= period.to))
-      .sort((a, b) => a.date.localeCompare(b.date));
-  }
-  renderSummary(await stockValueAtCost());
+  const reversed = period.from && period.to && period.from > period.to;
+  setCheck(msg,
+    reversed ? 'The start date is after the end date. Please fix the dates.' : `Showing ${periodText()}.`,
+    !reversed);
+  await loadAll();
+  renderSummary();
+  renderExpenseCats();
   renderRegister();
 }
 
@@ -139,22 +196,37 @@ export function refreshRecords() {
   return renderAll();
 }
 
-// ---------- Files (CSV) ----------
+// ---------- Spreadsheets (CSV) ----------
+const amt = (toea) => (toea / 100).toFixed(2);
+
 function csvCell(v) {
   const s = String(v ?? '');
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-function buildCSV() {
-  const amt = (toea) => (toea / 100).toFixed(2);
+function stamp() {
+  return `${period.from || 'start'}-to-${period.to || todayISO()}`;
+}
+
+function buildSalesCSV() {
   const lines = [['Date', 'Total (K)', 'Cash (K)', 'Mobile (K)', 'Credit (K)', 'Note'].join(',')];
-  for (const s of rows) {
+  for (const s of view.rows) {
     lines.push([s.date, amt(s.totalToea), amt(s.cashToea), amt(s.mobileToea), amt(s.creditToea), s.note]
       .map(csvCell).join(','));
   }
-  const t = totals(rows);
+  const t = totals(view.rows);
   lines.push(['Total', amt(t.total), amt(t.cash), amt(t.mobile), amt(t.credit), ''].map(csvCell).join(','));
   // The byte-order mark makes Excel read Kina amounts and dates correctly.
+  return '\uFEFF' + lines.join('\r\n');
+}
+
+function buildExpensesCSV() {
+  const lines = [['Date', 'Category', 'Description', 'Amount (K)'].join(',')];
+  for (const e of view.expenses) {
+    lines.push([e.date, CATEGORY_LABEL[e.category] || 'Other', e.note, amt(e.amountToea)]
+      .map(csvCell).join(','));
+  }
+  lines.push(['Total', '', '', amt(view.expenseTotal)].map(csvCell).join(','));
   return '\uFEFF' + lines.join('\r\n');
 }
 
@@ -169,41 +241,61 @@ function downloadFile(file) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-async function onCSV() {
-  const msg = $('#rc-export-msg');
-  try {
-    const name = `yelo-sales-${period.from || 'start'}-to-${period.to || todayISO()}.csv`;
-    const file = new File([buildCSV()], name, { type: 'text/csv' });
-
-    // Android: share sheet (Google Sheets, Drive, WhatsApp, Files...).
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: 'Yelo! sales record' });
-        setCheck(msg, 'Spreadsheet shared.', true);
+// Android: share sheet first. If that is not possible, save to Downloads.
+async function shareOrSave(file, msgEl, sharedText, savedText) {
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: file.name });
+      setCheck(msgEl, sharedText, true);
+      return;
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        setCheck(msgEl, 'Sharing cancelled.', false);
         return;
-      } catch (err) {
-        if (err.name === 'AbortError') {
-          setCheck(msg, 'Sharing cancelled.', false);
-          return;
-        }
       }
     }
-    downloadFile(file);
-    setCheck(msg, 'Spreadsheet saved to your Downloads folder.', true);
+  }
+  downloadFile(file);
+  setCheck(msgEl, savedText, true);
+}
+
+async function onSalesCSV() {
+  const msg = $('#rc-export-msg');
+  try {
+    await loadAll();
+    const file = new File([buildSalesCSV()], `yelo-sales-${stamp()}.csv`, { type: 'text/csv' });
+    await shareOrSave(file, msg, 'Sales spreadsheet shared.', 'Sales spreadsheet saved to your Downloads folder.');
+  } catch (err) {
+    setCheck(msg, 'Could not create the file: ' + err.message, false);
+  }
+}
+
+async function onExpensesCSV() {
+  const msg = $('#rc-export-msg');
+  try {
+    await loadAll();
+    const file = new File([buildExpensesCSV()], `yelo-expenses-${stamp()}.csv`, { type: 'text/csv' });
+    await shareOrSave(file, msg, 'Expenses spreadsheet shared.', 'Expenses spreadsheet saved to your Downloads folder.');
   } catch (err) {
     setCheck(msg, 'Could not create the file: ' + err.message, false);
   }
 }
 
 // ---------- Printed report (Android: print dialog, choose "Save as PDF") ----------
-async function buildReport() {
+function buildReport() {
+  const { rows, expenses, byCat, expenseTotal, costOfSold, unpricedSold, stock } = view;
   const t = totals(rows);
   const days = rows.length;
   const avg = days ? Math.round(t.total / days) : 0;
   const best = rows.reduce((b, s) => (!b || s.totalToea > b.totalToea ? s : b), null);
-  const stock = await stockValueAtCost();
+  const gross = t.total - costOfSold;
+  const operating = gross - expenseTotal;
   const business = esc($('#rc-business').value.trim() || 'Business name not entered');
   const today = todayISO();
+
+  const expenseRows = [...byCat.entries()].sort((a, b) => b[1] - a[1])
+    .map(([c, a]) => `<tr><td>${esc(CATEGORY_LABEL[c] || 'Other')}</td><td class="num">${formatKina(a)}</td></tr>`)
+    .join('') || '<tr><td colspan="2">No expenses recorded in this period.</td></tr>';
 
   const register = rows.map((s) => `
     <tr>
@@ -215,12 +307,16 @@ async function buildReport() {
       <td>${esc(s.note)}</td>
     </tr>`).join('');
 
+  const costWarn = unpricedSold || stock.unpricedItems
+    ? '<p class="print-note">Some items have no cost price, so profit may be overstated.</p>'
+    : '';
+
   return `
     <h1>${business}</h1>
-    <p><strong>Sales record</strong> · Period: ${esc(periodText())}</p>
-    <p>Prepared on ${esc(today)} from Yelo! Management daily sales entries. Amounts in Kina (K).</p>
+    <p><strong>Sales and profit record</strong> · Period: ${esc(periodText())}</p>
+    <p>Prepared on ${esc(today)} from Yelo! Management records. Amounts in Kina (K).</p>
 
-    <h2>Summary</h2>
+    <h2>Sales summary</h2>
     <table class="print-table">
       <tr><td>Total sales</td><td class="num">${formatKina(t.total)}</td></tr>
       <tr><td>Cash</td><td class="num">${formatKina(t.cash)}</td></tr>
@@ -229,7 +325,22 @@ async function buildReport() {
       <tr><td>Days recorded</td><td class="num">${days}</td></tr>
       <tr><td>Average per day</td><td class="num">${formatKina(avg)}</td></tr>
       <tr><td>Best day</td><td class="num">${best ? `${esc(best.date)} · ${formatKina(best.totalToea)}` : '—'}</td></tr>
+    </table>
+
+    <h2>Profit</h2>
+    <table class="print-table">
+      <tr><td>Total sales</td><td class="num">${formatKina(t.total)}</td></tr>
+      <tr><td>Less: cost of stock sold</td><td class="num">${formatKina(costOfSold)}</td></tr>
+      <tr><td><strong>Gross profit</strong></td><td class="num"><strong>${formatKina(gross)}</strong></td></tr>
+      <tr><td>Less: expenses</td><td class="num">${formatKina(expenseTotal)}</td></tr>
+      <tr><td><strong>Operating profit</strong></td><td class="num"><strong>${formatKina(operating)}</strong></td></tr>
       <tr><td>Stock on hand at cost (as at ${esc(today)})</td><td class="num">${formatKina(stock.value)}</td></tr>
+    </table>
+
+    <h2>Expenses by category</h2>
+    <table class="print-table">
+      <tbody>${expenseRows}</tbody>
+      <tfoot><tr><th>Total expenses</th><th class="num">${formatKina(expenseTotal)}</th></tr></tfoot>
     </table>
 
     <h2>Daily sales register</h2>
@@ -243,13 +354,15 @@ async function buildReport() {
       </tfoot>
     </table>
 
-    <p class="print-note">Note: expenses and profit are not yet recorded in this app. This report shows sales and stock only.</p>`;
+    ${costWarn}
+    <p class="print-note">Profit is calculated from the sales, expenses and stock records entered in Yelo! Management. Cost of stock sold counts only stock marked as Sold on the Stock page.</p>`;
 }
 
 async function onPrint() {
   const msg = $('#rc-export-msg');
   try {
-    $('#report-print').innerHTML = await buildReport();
+    await loadAll();
+    $('#report-print').innerHTML = buildReport();
     setCheck(msg, 'Opening the print dialog. Choose "Save as PDF" to keep a copy.', true);
     window.print();
   } catch (err) {
@@ -282,7 +395,8 @@ export async function initRecords() {
   $('#rc-from').addEventListener('change', () => setPeriod($('#rc-from').value, period.to, null));
   $('#rc-to').addEventListener('change', () => setPeriod(period.from, $('#rc-to').value, null));
   $('#rc-business').addEventListener('change', onBusinessChange);
-  $('#rc-csv').addEventListener('click', onCSV);
+  $('#rc-csv').addEventListener('click', onSalesCSV);
+  $('#rc-csv-exp').addEventListener('click', onExpensesCSV);
   $('#rc-print').addEventListener('click', onPrint);
 
   const saved = await getRecord('settings', 'business-name');
