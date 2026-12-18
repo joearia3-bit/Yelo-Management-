@@ -1,6 +1,7 @@
-// IMPORTANT: when you change ANY file listed in SHELL, change the CACHE name (e.g. yelo-shell-v4).
-// Otherwise phones will keep showing the old cached version.
-const CACHE = 'yelo-shell-v9';
+// IMPORTANT: when you change any file listed in SHELL, change CACHE too (e.g. yelo-shell-v11).
+// This version checks the server first, so phones get the newest app whenever they are online,
+// and fall back to the saved copy when there is no internet.
+const CACHE = 'yelo-shell-v10';
 const SHELL = [
   './',
   './index.html',
@@ -22,7 +23,8 @@ const SHELL = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll(SHELL))
+      // 'reload' skips the browser's own saved copy, so the offline files are fresh.
+      .then((cache) => cache.addAll(SHELL.map((url) => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -40,12 +42,18 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => {
-      if (hit) return hit;
-      return fetch(req).then((res) => {
-        if (res.ok) caches.open(CACHE).then((cache) => cache.put(req, res.clone()));
+    // Ask the server first. If it answers, keep a fresh copy for offline use.
+    fetch(req, { cache: 'no-cache' })
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((cache) => cache.put(req, copy));
+        }
         return res;
-      });
-    }).catch(() => caches.match('./index.html'))
+      })
+      .catch(() =>
+        caches.match(req, { ignoreSearch: true })
+          .then((hit) => hit || caches.match('./index.html'))
+      )
   );
 });
