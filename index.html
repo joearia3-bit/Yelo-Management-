@@ -11,6 +11,24 @@
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
+  <style>
+    #report-print { display: none; }
+    @media print {
+      body * { visibility: hidden; }
+      #report-print, #report-print * { visibility: visible; }
+      #report-print {
+        display: block; position: absolute; left: 0; top: 0; width: 100%;
+        padding: 16px; background: #fff; color: #000; font-size: 13px;
+      }
+      #report-print h1 { font-size: 20px; margin: 0 0 6px; }
+      #report-print h2 { font-size: 15px; margin: 16px 0 6px; }
+      #report-print .print-table { width: 100%; border-collapse: collapse; }
+      #report-print .print-table td, #report-print .print-table th {
+        border-bottom: 1px solid #999; padding: 4px 6px; text-align: left; font-size: 12px;
+      }
+      #report-print .num { text-align: right; }
+    }
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -186,6 +204,23 @@
         <p class="note">Suggest a feature, report a problem, or tell us what you like.</p>
         <button class="btn" data-target="feedback">Open feedback page</button>
       </div>
+
+
+      <div class="panel">
+        <h3>Records for banks</h3>
+        <p class="note">View sales by date, see totals, and save or print a record for a bank or funder.</p>
+        <button class="btn" data-target="records" style="margin-top:10px">Open records</button>
+      </div>
+      <div class="panel">
+        <h3>Backup and restore</h3>
+        <p class="note">Your sales, stock and feedback are stored only on this phone. Save a backup every week, to Google Drive or to your Downloads folder.</p>
+        <p id="bk-last" class="check"></p>
+        <button id="bk-export" class="btn" style="margin-top:12px">Save backup</button>
+        <button id="bk-choose" class="btn" style="margin-top:10px;background:#fff;color:#14213d;border:1px solid #c9ccd6">Restore from a backup file</button>
+        <input id="bk-file" type="file" accept=".json,application/json" style="display:none">
+        <p id="bk-msg" class="check"></p>
+        <p class="note" style="margin-top:12px">Restoring only adds records from the file. It never deletes anything, and when both copies exist it keeps the newer one.</p>
+      </div>
     </section>
     <section class="page" id="page-feedback">
       <button class="btn" data-target="more" style="margin-top:0">← Back to More</button>
@@ -219,6 +254,56 @@
         <h3>Your feedback on this phone</h3>
         <div id="fb-list"></div>
       </div>
+    </section>
+    <section class="page" id="page-records">
+      <button class="btn" data-target="more" style="margin-top:0">← Back to More</button>
+      <h2>Records</h2>
+
+      <div class="panel">
+        <h3>Choose a period</h3>
+        <div class="tabs">
+          <button class="tab" data-range="thisMonth">This month</button>
+          <button class="tab" data-range="lastMonth">Last month</button>
+          <button class="tab" data-range="thisYear">This year</button>
+          <button class="tab" data-range="all">All time</button>
+        </div>
+        <div class="form" style="margin-top:12px">
+          <label>From
+            <input id="rc-from" type="date">
+          </label>
+          <label>To
+            <input id="rc-to" type="date">
+          </label>
+        </div>
+        <p id="rc-msg" class="check"></p>
+      </div>
+
+      <div class="panel">
+        <h3>Business name</h3>
+        <p class="note">This appears at the top of printed records.</p>
+        <input id="rc-business" type="text" placeholder="Your business name" style="margin-top:8px;width:100%;min-height:48px;padding:10px 12px;font-size:17px;border:1px solid #c9ccd6;border-radius:10px;background:#fff;color:#14213d">
+      </div>
+
+      <div class="panel">
+        <h3>Summary</h3>
+        <div id="rc-summary"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Daily sales register</h3>
+        <div id="rc-register"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Export for banks</h3>
+        <p class="note">Spreadsheet opens in Excel or Google Sheets. The printed record can be saved as a PDF.</p>
+        <button id="rc-csv" class="btn" style="margin-top:12px">Save as spreadsheet</button>
+        <button id="rc-print" class="btn" style="margin-top:10px;background:#fff;color:#14213d;border:1px solid #c9ccd6">Print or save as PDF</button>
+        <p id="rc-export-msg" class="check"></p>
+        <p class="note" style="margin-top:12px">Expenses and profit are not recorded in this app yet. Banks usually ask for them, so they will be added next.</p>
+      </div>
+
+      <div id="report-print"></div>
     </section>
   </main>
 
