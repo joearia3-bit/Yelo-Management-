@@ -7,7 +7,7 @@ import { initRecords, refreshRecords } from './records.js';
 import { initExpenses, refreshExpenses, refreshExpenseCard } from './expenses.js';
 
 const $ = (sel) => document.querySelector(sel);
-const PAGES = ['home', 'sales', 'stock', 'credit', 'more', 'feedback', 'records', 'expenses'];
+const PAGES = ['home', 'sales', 'stock', 'credit', 'more', 'feedback', 'records', 'expenses', 'help'];
 
 // ---------- Page navigation ----------
 function showPage(name) {
@@ -16,7 +16,7 @@ function showPage(name) {
     p.classList.toggle('active', p.id === `page-${page}`));
   // The feedback page sits under the More tab, so keep More highlighted.
   const navPage = page === 'expenses' ? 'home'
-    : ['feedback', 'records'].includes(page) ? 'more' : page;
+    : ['feedback', 'records', 'help'].includes(page) ? 'more' : page;
   document.querySelectorAll('[data-target]').forEach((b) =>
     b.classList.toggle('current', b.dataset.target === navPage));
   history.replaceState(null, '', `#${page}`);

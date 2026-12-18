@@ -1,6 +1,6 @@
 // IMPORTANT: when you change ANY file listed in SHELL, change the CACHE name (e.g. yelo-shell-v4).
 // Otherwise phones will keep showing the old cached version.
-const CACHE = 'yelo-shell-v8';
+const CACHE = 'yelo-shell-v9';
 const SHELL = [
   './',
   './index.html',
