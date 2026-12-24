@@ -1,4 +1,4 @@
-import { saveRecord, getRecord, getAll } from './db.js';
+import { saveRecord, getRecord, getAll, deleteRecord } from './db.js';
 import { toToea, formatKina, isValidDate, todayISO, validateSale, summarizeSales } from './calc.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -85,6 +85,36 @@ async function onSave(e) {
   }
 }
 
+// ---------- Saved days (with delete) ----------
+async function renderSavedDays() {
+  const sales = (await getAll('sales')).sort((a, b) => (a.date < b.date ? 1 : -1));
+  const box = $('#sales-list');
+  if (sales.length === 0) {
+    box.innerHTML = '<p class="note">No days saved yet.</p>';
+    return;
+  }
+  box.innerHTML = sales.map((s) => `
+    <div class="row">
+      <div><strong>${s.date}</strong><span>Total ${formatKina(s.totalToea)}</span></div>
+      <button class="btn" type="button" data-delete-date="${s.date}">Delete</button>
+    </div>`).join('');
+}
+
+async function onDelete(e) {
+  const btn = e.target.closest('[data-delete-date]');
+  if (!btn) return;
+  const date = btn.dataset.deleteDate;
+  if (!window.confirm(`Delete the sale for ${date}? This cannot be undone.`)) return;
+  try {
+    await deleteRecord('sales', saleId(date));
+    setCheck($('#s-msg'), `Deleted the sale for ${date}.`, true);
+    if ($('#s-date').value === date) await loadDate(date);
+    await refreshAll();
+  } catch (err) {
+    setCheck($('#s-msg'), 'Could not delete: ' + err.message, false);
+  }
+}
+
 // ---------- Summaries ----------
 function periodLabel(key) {
   return period === 'week' ? `Week starting ${key}` : key;
@@ -108,7 +138,7 @@ async function renderSummary() {
 }
 
 async function refreshAll() {
-  await Promise.all([refreshDashboard(), renderSummary()]);
+  await Promise.all([refreshDashboard(), renderSummary(), renderSavedDays()]);
 }
 
 export function initSales() {
@@ -117,6 +147,7 @@ export function initSales() {
   AMOUNT_FIELDS.forEach((f) => $(`#s-${f}`).addEventListener('input', updateCheck));
   $('#s-date').addEventListener('change', (e) => loadDate(e.target.value));
   $('#sales-form').addEventListener('submit', onSave);
+  $('#sales-list').addEventListener('click', onDelete);
 
   document.querySelectorAll('[data-period]').forEach((btn) => btn.addEventListener('click', () => {
     period = btn.dataset.period;
