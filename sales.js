@@ -1,4 +1,4 @@
-import { saveRecord, getRecord, getAll, deleteRecord } from './db.js';
+import { saveRecord, getRecord, getAll, archiveRecord } from './db.js';
 import { toToea, formatKina, isValidDate, todayISO, validateSale, summarizeSales } from './calc.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -104,9 +104,12 @@ async function onDelete(e) {
   const btn = e.target.closest('[data-delete-date]');
   if (!btn) return;
   const date = btn.dataset.deleteDate;
-  if (!window.confirm(`Delete the sale for ${date}? This cannot be undone.`)) return;
+  if (!window.confirm(`Delete the sale for ${date}?`)) return;
   try {
-    await deleteRecord('sales', saleId(date));
+    // Archive, not hard delete: the record stays on the phone and can be recovered.
+    const sale = await getRecord('sales', saleId(date));
+    if (!sale) throw new Error('That sale was already removed. Refresh the page.');
+    await archiveRecord('sales', sale);
     setCheck($('#s-msg'), `Deleted the sale for ${date}.`, true);
     if ($('#s-date').value === date) await loadDate(date);
     await refreshAll();
