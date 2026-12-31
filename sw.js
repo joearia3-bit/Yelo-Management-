@@ -1,7 +1,7 @@
-// IMPORTANT: when you change any file listed in SHELL, change CACHE too (e.g. yelo-shell-v15).
+// IMPORTANT: when you change any file listed in SHELL, change CACHE too (e.g. yelo-shell-v16).
 // This version checks the server first, so phones get the newest app whenever they are online,
 // and fall back to the saved copy when there is no internet.
-const CACHE = 'yelo-shell-v15';
+const CACHE = 'yelo-shell-v16';
 const SHELL = [
   './',
   './index.html',
