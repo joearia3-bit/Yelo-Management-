@@ -17,13 +17,13 @@ const STARTER_ITEMS = [
 const REASONS = { sold: 'Sold', wasted: 'Wasted / damaged', given: 'Given away', other: 'Other' };
 
 const HINTS = {
-  add: 'Adds stock that came in.',
-  reduce: 'Takes stock out. You cannot take out more than is on hand.',
+  add: 'Adds stock that came in. The purchase details are optional.',
+  reduce: 'Takes stock out. You cannot take out more than is on hand. Stock comes out of the oldest purchase first.',
   count: 'Type what you counted. The app records the difference.',
 };
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
-  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const esc = (s) => String(s ?? '').replace(/[&<>\"']/g, (c) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' })[c]);
 
 function setCheck(el, text, ok) {
   el.textContent = text;
@@ -46,14 +46,84 @@ function parseOptionalAmount(text) {
 
 // Everything the page needs, read from the phone's storage.
 async function loadState() {
-  const [products, movements] = await Promise.all([getAll('products'), getAll('stock_movements')]);
+  const [products, movements, purchases] = await Promise.all([
+    getAll('products'), getAll('stock_movements'), getAll('purchases'),
+  ]);
   const onHand = new Map(products.map((p) => [p.id, 0]));
   for (const m of movements) {
     if (onHand.has(m.productId)) onHand.set(m.productId, onHand.get(m.productId) + m.quantity);
   }
   products.sort((a, b) => a.name.localeCompare(b.name));
   movements.sort((a, b) => (b.at || '').localeCompare(a.at || ''));
-  return { products, movements, onHand };
+  // Oldest first. Stock is taken from this order.
+  purchases.sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.at || '').localeCompare(b.at || ''));
+  return { products, movements, purchases, onHand };
+}
+
+// Unit cost including supplier charges, in toea. null when no unit cost was entered.
+function effectiveUnitCost(p) {
+  if (p.unitCost == null) return null;
+  return p.unitCost + Math.round((p.supplierCharges || 0) / p.quantity);
+}
+
+// How much of each purchase has already been taken out.
+function usedFromPurchases(movements) {
+  const used = new Map();
+  for (const m of movements) {
+    for (const a of m.allocations || []) {
+      if (a.purchaseId) used.set(a.purchaseId, (used.get(a.purchaseId) || 0) + a.quantity);
+    }
+  }
+  return used;
+}
+
+// Stock on hand that has no purchase record (entered before purchases were recorded,
+// or counted in). It is treated as the oldest stock.
+function openingQty(productId, state) {
+  const used = usedFromPurchases(state.movements);
+  let inPurchases = 0;
+  for (const p of state.purchases) {
+    if (p.productId === productId) inPurchases += p.quantity - (used.get(p.id) || 0);
+  }
+  return Math.max(0, (state.onHand.get(productId) ?? 0) - inPurchases);
+}
+
+// Work out which stock a reduction comes from, oldest first.
+function allocateOldestFirst(productId, amount, state) {
+  let left = amount;
+  const allocations = [];
+  const opening = openingQty(productId, state);
+  if (opening > 0 && left > 0) {
+    const take = Math.min(opening, left);
+    allocations.push({ purchaseId: null, quantity: take });
+    left -= take;
+  }
+  const used = usedFromPurchases(state.movements);
+  for (const p of state.purchases) {
+    if (left <= 0) break;
+    if (p.productId !== productId) continue;
+    const remaining = p.quantity - (used.get(p.id) || 0);
+    if (remaining <= 0) continue;
+    const take = Math.min(remaining, left);
+    allocations.push({ purchaseId: p.id, quantity: take });
+    left -= take;
+  }
+  if (left > 0) throw new Error('Not enough stock to take out. Check the stock list.');
+  return allocations;
+}
+
+// Profit on a sold entry: (selling price - unit cost) for each unit taken out.
+// Null when no selling price was typed in. missingCost is true if any unit has no cost.
+function profitOf(m, purchasesById) {
+  if (m.type !== 'reduce' || m.reason !== 'sold' || m.sellPrice == null) return null;
+  let total = 0;
+  for (const a of m.allocations || []) {
+    const lot = a.purchaseId ? purchasesById.get(a.purchaseId) : null;
+    const unit = lot ? effectiveUnitCost(lot) : null;
+    if (unit == null) return { missingCost: true, amount: null };
+    total += (m.sellPrice - unit) * a.quantity;
+  }
+  return { missingCost: false, amount: total };
 }
 
 const isLow = (p, onHand) => p.lowLevel != null && (onHand.get(p.id) ?? 0) <= p.lowLevel;
@@ -94,8 +164,29 @@ function renderStockList(state) {
   }).join('');
 }
 
-function renderMoves({ products, movements }) {
+function purchaseDetail(p) {
+  const parts = [];
+  if (p.supplier) parts.push(`From ${p.supplier}`);
+  if (p.unitCost != null) parts.push(`unit cost ${formatKina(p.unitCost)}`);
+  if (p.supplierCharges != null) parts.push(`charges ${formatKina(p.supplierCharges)}`);
+  const unit = effectiveUnitCost(p);
+  if (unit != null) parts.push(`cost per unit ${formatKina(unit)}`);
+  if (p.sellPrice != null && unit != null) parts.push(`profit per unit ${formatKina(p.sellPrice - unit)}`);
+  return parts.join(' · ');
+}
+
+function saleDetail(m, purchasesById) {
+  const sold = `Sold at ${formatKina(m.sellPrice)} each`;
+  const profit = profitOf(m, purchasesById);
+  if (!profit) return sold;
+  return profit.missingCost
+    ? `${sold} · profit: cost not entered`
+    : `${sold} · profit ${formatKina(profit.amount)}`;
+}
+
+function renderMoves({ products, movements, purchases }) {
   const names = new Map(products.map((p) => [p.id, p.name]));
+  const purchasesById = new Map(purchases.map((p) => [p.id, p]));
   const box = $('#move-list');
   if (!movements.length) {
     box.innerHTML = '<p class="note">No changes yet.</p>';
@@ -107,9 +198,12 @@ function renderMoves({ products, movements }) {
       : m.type === 'add' ? 'Added'
       : `Reduced (${REASONS[m.reason] || 'Other'})`;
     const sign = m.quantity > 0 ? `+${m.quantity}` : `${m.quantity}`;
+    let detail = '';
+    if (m.type === 'add' && purchasesById.has(m.purchaseId)) detail = purchaseDetail(purchasesById.get(m.purchaseId));
+    if (m.type === 'reduce' && m.reason === 'sold' && m.sellPrice != null) detail = saleDetail(m, purchasesById);
     return `
       <div class="row">
-        <div><strong>${esc(name)}</strong><span>${esc(what)}${m.note ? ' · ' + esc(m.note) : ''}</span></div>
+        <div><strong>${esc(name)}</strong><span>${esc(what)}${m.note ? ' · ' + esc(m.note) : ''}${detail ? '<br>' + esc(detail) : ''}</span></div>
         <div class="row-amt"><strong>${sign}</strong><span>${esc(m.date)}</span></div>
       </div>`;
   }).join('');
@@ -156,9 +250,13 @@ export async function refreshStockAlerts() {
 }
 
 // ---------- Actions ----------
+const PURCHASE_FIELDS = ['#pu-date', '#pu-supplier', '#pu-cost', '#pu-charges', '#pu-price'];
+
 function syncFormFields() {
   const action = $('#m-action').value;
   $('#m-reason-wrap').hidden = action !== 'reduce';
+  $('#m-sellprice-wrap').hidden = !(action === 'reduce' && $('#m-reason').value === 'sold');
+  $('#pu-wrap').hidden = action !== 'add';
   $('#m-qty').placeholder = action === 'count' ? 'What you counted' : 'How many';
   $('#m-status').textContent = HINTS[action];
 }
@@ -170,47 +268,67 @@ async function onMove(e) {
     const productId = $('#m-product').value;
     if (!productId) throw new Error('Add a product first.');
 
-    const { products, onHand } = await loadState();
+    const state = await loadState();
+    const { products, onHand } = state;
     const product = products.find((p) => p.id === productId);
     if (!product) throw new Error('That product is no longer in your list. Choose another.');
 
     const current = onHand.get(productId) ?? 0;
     const action = $('#m-action').value;
-    const note = $('#m-note').value.trim();
-    let type;
-    let quantity;
-    let reason = null;
+    const movement = {
+      productId,
+      note: $('#m-note').value.trim(),
+      date: todayISO(),
+      at: new Date().toISOString(),
+      reason: null,
+    };
 
     if (action === 'count') {
       const counted = parseQty($('#m-qty').value);
-      quantity = counted - current;
+      const quantity = counted - current;
       if (quantity === 0) throw new Error(`${product.name} is already at ${current}. Nothing to change.`);
-      type = 'count';
+      movement.type = 'count';
+      movement.quantity = quantity;
+      if (quantity < 0) movement.allocations = allocateOldestFirst(productId, -quantity, state);
     } else {
       const amount = parseQty($('#m-qty').value);
       if (amount === 0) throw new Error('Quantity must be more than zero.');
+
       if (action === 'add') {
-        type = 'add';
-        quantity = amount;
+        const purchaseId = crypto.randomUUID();
+        await saveRecord('purchases', {
+          id: purchaseId,
+          productId,
+          quantity: amount,
+          date: $('#pu-date').value || movement.date,
+          supplier: $('#pu-supplier').value.trim(),
+          unitCost: parseOptionalAmount($('#pu-cost').value),
+          supplierCharges: parseOptionalAmount($('#pu-charges').value),
+          sellPrice: parseOptionalAmount($('#pu-price').value),
+          at: movement.at,
+        });
+        movement.type = 'add';
+        movement.quantity = amount;
+        movement.purchaseId = purchaseId;
       } else {
         if (amount > current) {
           throw new Error(`Only ${current} ${product.name} on hand. To correct the number, use "Set exact count".`);
         }
-        type = 'reduce';
-        quantity = -amount;
-        reason = $('#m-reason').value;
+        movement.type = 'reduce';
+        movement.quantity = -amount;
+        movement.reason = $('#m-reason').value;
+        movement.allocations = allocateOldestFirst(productId, amount, state);
+        if (movement.reason === 'sold') movement.sellPrice = parseOptionalAmount($('#m-sellprice').value);
       }
     }
 
-    await saveRecord('stock_movements', {
-      productId, type, quantity, reason, note,
-      date: todayISO(),
-      at: new Date().toISOString(),
-    });
+    await saveRecord('stock_movements', movement);
 
     $('#m-qty').value = '';
     $('#m-note').value = '';
-    setCheck(msg, `Saved. ${product.name} is now at ${current + quantity} on hand.`, true);
+    $('#m-sellprice').value = '';
+    for (const sel of PURCHASE_FIELDS) $(sel).value = '';
+    setCheck(msg, `Saved. ${product.name} is now at ${current + movement.quantity} on hand.`, true);
     await refreshStock();
   } catch (err) {
     setCheck(msg, err.message, false);
@@ -272,6 +390,7 @@ async function onListClick(e) {
 
 export function initStock() {
   $('#m-action').addEventListener('change', syncFormFields);
+  $('#m-reason').addEventListener('change', syncFormFields);
   $('#move-form').addEventListener('submit', onMove);
   $('#product-form').addEventListener('submit', onProductAdd);
   $('#starter-box').addEventListener('click', (e) => {
