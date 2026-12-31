@@ -1,7 +1,7 @@
-// IMPORTANT: when you change any file listed in SHELL, change CACHE too (e.g. yelo-shell-v13).
+// IMPORTANT: when you change any file listed in SHELL, change CACHE too (e.g. yelo-shell-v15).
 // This version checks the server first, so phones get the newest app whenever they are online,
 // and fall back to the saved copy when there is no internet.
-const CACHE = 'yelo-shell-v13';
+const CACHE = 'yelo-shell-v15';
 const SHELL = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const SHELL = [
   './db.js',
   './calc.js',
   './sales.js',
+  './checklist.js',
   './stock.js',
   './feedback.js',
   './backup.js',
