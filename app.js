@@ -5,6 +5,7 @@ import { initFeedback, refreshFeedback } from './feedback.js';
 import { initBackup, refreshBackup } from './backup.js';
 import { initRecords, refreshRecords } from './records.js';
 import { initExpenses, refreshExpenses, refreshExpenseCard } from './expenses.js';
+import { initChecklist, refreshChecklist } from './checklist.js';
 
 const $ = (sel) => document.querySelector(sel);
 const PAGES = ['home', 'sales', 'stock', 'credit', 'more', 'feedback', 'records', 'expenses', 'help'];
@@ -21,7 +22,7 @@ function showPage(name) {
     b.classList.toggle('current', b.dataset.target === navPage));
   history.replaceState(null, '', `#${page}`);
   window.scrollTo(0, 0);
-  if (page === 'home') { refreshDashboard(); refreshStockAlerts(); refreshExpenseCard(); }
+  if (page === 'home') { refreshDashboard(); refreshStockAlerts(); refreshExpenseCard(); refreshChecklist(); }
   if (page === 'stock') refreshStock();
   if (page === 'feedback') refreshFeedback();
   if (page === 'more') refreshBackup();
@@ -117,3 +118,4 @@ initFeedback();
 initBackup();
 initRecords();
 initExpenses();
+initChecklist();
