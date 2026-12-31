@@ -52,6 +52,18 @@
         <div class="card"><span>Stock alerts</span><strong id="home-stock-alerts">—</strong><small id="home-stock-note" class="note">Loading…</small></div>
       </div>
       <p><button class="btn" data-target="sales">Record sales</button> <button class="btn" data-target="expenses">Record expenses</button></p>
+      <div class="panel">
+        <h3>Opening checklist</h3>
+        <p class="note" id="ck-open-status"></p>
+        <div id="ck-open"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Closing checklist</h3>
+        <p class="note" id="ck-close-status"></p>
+        <div id="ck-close"></div>
+      </div>
+
     </section>
 
     <section class="page" id="page-sales">
@@ -158,6 +170,45 @@
       <div class="panel">
         <h3>Recent changes</h3>
         <div id="move-list"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Purchases</h3>
+        <p class="note">Tap Edit to change a buy. You will see a summary before anything is saved.</p>
+        <div id="purchase-list"></div>
+      </div>
+
+      <div class="panel" id="pe-wrap" hidden>
+        <h3 id="pe-title">Edit purchase</h3>
+        <div class="form">
+          <label>Quantity bought
+            <input id="pe-qty" type="text" inputmode="numeric">
+          </label>
+          <label>Date bought
+            <input id="pe-date" type="date">
+          </label>
+          <label>Supplier (wholesale or shop)
+            <input id="pe-supplier" type="text">
+          </label>
+          <label>Unit cost paid (K)
+            <input id="pe-cost" type="text" inputmode="decimal" placeholder="0.00">
+          </label>
+          <label>Supplier charges, total for this purchase (K)
+            <input id="pe-charges" type="text" inputmode="decimal" placeholder="0.00">
+          </label>
+          <label>Selling price per unit (K)
+            <input id="pe-price" type="text" inputmode="decimal" placeholder="0.00">
+          </label>
+          <button id="pe-review" class="btn" type="button">Review changes</button>
+          <button id="pe-cancel-edit" class="btn" type="button" style="background:#fff;color:#14213d;border:1px solid #c9ccd6">Close without changing</button>
+          <p id="pe-msg" class="check"></p>
+        </div>
+        <div id="pe-summary" class="note" style="margin-top:12px;line-height:1.6"></div>
+        <div id="pe-confirm" hidden style="margin-top:12px">
+          <button id="pe-apply" class="btn" type="button">Apply to past sales</button>
+          <button id="pe-future" class="btn" type="button" style="margin-top:10px">Only future sales</button>
+          <button id="pe-cancel" class="btn" type="button" style="margin-top:10px;background:#fff;color:#14213d;border:1px solid #c9ccd6">Cancel</button>
+        </div>
       </div>
 
       <div class="panel">
