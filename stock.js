@@ -480,6 +480,16 @@ async function onReview() {
       lines.push(`Unit cost: ${kinaOrNone(p.unitCost)} → ${kinaOrNone(next.unitCost)}`);
       lines.push(`Cost per unit (with supplier charges): ${kinaOrNone(oldUnit)} → ${kinaOrNone(newUnit)}`);
     }
+    if ((p.sellPrice ?? null) !== (next.sellPrice ?? null)) {
+      lines.push(`Selling price per unit on this buy: ${kinaOrNone(p.sellPrice)} → ${kinaOrNone(next.sellPrice)}`);
+    }
+    if ((p.supplier || '') !== next.supplier) {
+      lines.push(`Supplier: ${p.supplier || 'not entered'} → ${next.supplier || 'not entered'}`);
+    }
+    if (p.date !== next.date) {
+      lines.push(`Date bought: ${p.date} → ${next.date}`);
+      lines.push('A different date can change which stock is sold first.');
+    }
     if (soldWithPrice.length) {
       lines.push(`Past sales that used this buy: ${soldWithPrice.length}`);
       lines.push(`Their profit now: ${formatKina(before.total)} (${before.counted} counted)`);
@@ -603,6 +613,15 @@ export function initStock() {
     if (btn) openEdit(btn.dataset.editPurchase, await loadState());
   });
   $('#pe-review').addEventListener('click', onReview);
+  const staleIfChanged = () => {
+    if (!pendingPlan) return;
+    pendingPlan = null;
+    $('#pe-summary').innerHTML = '';
+    $('#pe-confirm').hidden = true;
+    setCheck($('#pe-msg'), 'You changed a box. Tap Review changes again before saving.', false);
+  };
+  $('#pe-wrap').addEventListener('input', staleIfChanged);
+  $('#pe-wrap').addEventListener('change', staleIfChanged);
   $('#pe-cancel-edit').addEventListener('click', closeEdit);
   $('#pe-apply').addEventListener('click', () => onConfirm('apply'));
   $('#pe-future').addEventListener('click', () => onConfirm('future'));
