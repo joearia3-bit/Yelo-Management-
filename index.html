@@ -122,6 +122,14 @@
           <label>Quantity
             <input id="m-qty" type="text" inputmode="numeric" placeholder="How many">
           </label>
+          <div id="pu-wrap" hidden style="border:1px solid #e3e5ec;border-radius:10px;padding:10px;margin:8px 0">
+            <p class="note" style="margin:0 0 6px"><strong>Purchase details (optional)</strong></p>
+            <label>Date bought <input id="pu-date" type="date"></label>
+            <label>Supplier (wholesale or shop) <input id="pu-supplier" type="text"></label>
+            <label>Unit cost paid (K) <input id="pu-cost" type="text" inputmode="decimal" placeholder="0.00"></label>
+            <label>Supplier charges, total for this purchase (K) <input id="pu-charges" type="text" inputmode="decimal" placeholder="0.00"></label>
+            <label>Selling price per unit (K) <input id="pu-price" type="text" inputmode="decimal" placeholder="0.00"></label>
+          </div>
           <label id="m-reason-wrap" hidden>Reason
             <select id="m-reason">
               <option value="sold">Sold</option>
@@ -129,6 +137,9 @@
               <option value="given">Given away</option>
               <option value="other">Other</option>
             </select>
+          </label>
+          <label id="m-sellprice-wrap" hidden>Selling price per unit (K, optional)
+            <input id="m-sellprice" type="text" inputmode="decimal" placeholder="Leave blank if not known">
           </label>
           <label>Note (optional)
             <input id="m-note" type="text">
@@ -388,9 +399,19 @@
           <p class="note" style="margin:0 0 8px">Selling price, cost price and low-stock warning are optional. Fill them in when you are ready.</p>
         </details>
         <details style="border-top:1px solid #e3e5ec;padding:4px 0">
-          <summary style="cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:600;font-size:17px;color:#14213d">Recording stock coming in, going out, or counted</summary>
-          <ol style="margin:6px 0 10px 20px;line-height:1.5;color:#3d4455;font-size:16px"><li>Tap <strong>Stock</strong>, then <strong>Change stock</strong> at the top.</li><li>Pick the <strong>product</strong>.</li><li>Choose what happened: <strong>Add stock</strong> for stock that came in, <strong>Reduce stock</strong> for stock that went out, or <strong>Set exact count</strong> after counting the shelf.</li><li>Type the <strong>quantity</strong>. For a reduction, choose a <strong>reason</strong>. Choose <strong>Sold</strong> for sales.</li><li>Tap <strong>Save change</strong>. The change appears in <strong>Recent changes</strong>.</li></ol>
-          <p class="note" style="margin:0 0 8px">You cannot reduce more stock than you have. If the count is wrong, use <strong>Set exact count</strong> first.</p>
+          <summary style="cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:600;font-size:17px;color:#14213d">Adding stock you bought</summary>
+          <ol style="margin:6px 0 10px 20px;line-height:1.5;color:#3d4455;font-size:16px"><li>Tap <strong>Stock</strong>, then <strong>Change stock</strong>.</li><li>Pick the <strong>product</strong>.</li><li>Pick <strong>Add stock (came in)</strong>.</li><li>Type how many you got.</li><li>Optional: type the <strong>date</strong>, the <strong>supplier</strong> (shop or wholesale), what you paid for <strong>one</strong>, any <strong>extra costs</strong> for the whole buy, and the price you plan to sell <strong>one</strong> for.</li><li>Tap <strong>Save change</strong>. You will see it in <strong>Recent changes</strong>.</li></ol>
+          <p class="note" style="margin:0 0 8px">You can leave the optional boxes empty. You can add the details later.</p>
+        </details>
+        <details style="border-top:1px solid #e3e5ec;padding:4px 0">
+          <summary style="cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:600;font-size:17px;color:#14213d">Selling stock</summary>
+          <ol style="margin:6px 0 10px 20px;line-height:1.5;color:#3d4455;font-size:16px"><li>Tap <strong>Stock</strong>, then <strong>Change stock</strong>.</li><li>Pick the <strong>product</strong>.</li><li>Pick <strong>Reduce stock (went out)</strong>, then the reason <strong>Sold</strong>.</li><li>Type how many you sold.</li><li>Optional: type the price you sold <strong>one</strong> for. If you leave it empty, no profit is worked out for that sale.</li><li>Tap <strong>Save change</strong>.</li></ol>
+          <p class="note" style="margin:0 0 8px">The app takes stock from the <strong>oldest</strong> buy first.</p>
+        </details>
+        <details style="border-top:1px solid #e3e5ec;padding:4px 0">
+          <summary style="cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:600;font-size:17px;color:#14213d">Counting stock and fixing numbers</summary>
+          <ol style="margin:6px 0 10px 20px;line-height:1.5;color:#3d4455;font-size:16px"><li>Tap <strong>Stock</strong>, then <strong>Change stock</strong>.</li><li>Pick the <strong>product</strong>.</li><li>Pick <strong>Set exact count</strong>.</li><li>Type what you counted on the shelf.</li><li>Tap <strong>Save change</strong>. The app works out the difference for you.</li></ol>
+          <p class="note" style="margin:0 0 8px">You cannot take out more than you have. If the number is wrong, use <strong>Set exact count</strong> first.</p>
         </details>
         <details style="border-top:1px solid #e3e5ec;padding:4px 0">
           <summary style="cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:600;font-size:17px;color:#14213d">Low-stock alerts and removing a product</summary>
@@ -439,7 +460,7 @@
         </details>
         <details style="border-top:1px solid #e3e5ec;padding:4px 0">
           <summary style="cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:600;font-size:17px;color:#14213d">The profit figure looks wrong</summary>
-          <p class="note" style="margin:6px 0 8px">Check that every product has a cost price, and that stock used for sales is recorded as <strong>Sold</strong> on the Stock page.</p>
+          <p class="note" style="margin:6px 0 8px">Profit is what you sold one for, minus what it cost you. Extra costs from the supplier are shared across the items in that buy. Type the buy details and the selling price to see a profit. If a sale says "cost not entered", the stock came from a buy with no cost typed in.</p><p class="note" style="margin:6px 0 8px"><strong>Note:</strong> the Records page still works out profit from each product's cost price. It does not use the buy details yet. This will change in a later update.</p>
         </details>
         <details style="border-top:1px solid #e3e5ec;padding:4px 0">
           <summary style="cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:600;font-size:17px;color:#14213d">I have an idea or found a problem</summary>
